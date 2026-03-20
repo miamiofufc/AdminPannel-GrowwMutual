@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GrowwMutual · Admin</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+        body {
+            background: #eef2f6;
+            padding: 30px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: white;
+            padding: 20px 30px;
+            border-radius: 32px;
+            margin-bottom: 30px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.02);
+        }
+        .logo {
+            font-size: 24px;
+            font-weight: 700;
+            color: #1b4d3e;
+        }
+        .admin-actions {
+            display: flex;
+            gap: 15px;
+        }
+        .btn {
+            background: #1b4d3e;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 40px;
+            cursor: pointer;
+        }
+        .btn-danger {
+            background: #c25b5b;
+        }
+        .card {
+            background: white;
+            border-radius: 28px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.02);
+        }
+        .search-bar {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .search-bar input {
+            flex: 1;
+            padding: 12px 20px;
+            border-radius: 40px;
+            border: 1px solid #e2eaf2;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            text-align: left;
+            padding: 12px 8px;
+            border-bottom: 1px solid #ecf3f8;
+        }
+        th {
+            color: #6f8faa;
+        }
+        .badge {
+            padding: 4px 10px;
+            border-radius: 30px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .badge-banned {
+            background: #ffe0e0;
+            color: #b34141;
+        }
+        .badge-active {
+            background: #e0f2e9;
+            color: #1b6b54;
+        }
+        .user-detail {
+            background: #f9fbfd;
+            padding: 15px;
+            border-radius: 24px;
+            margin-top: 15px;
+        }
+        .gift-generator {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .gift-generator input {
+            padding: 10px;
+            border-radius: 30px;
+            border: 1px solid #ccc;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <div class="logo">GrowwMutual Admin</div>
+        <div class="admin-actions">
+            <button id="maintenanceToggleBtn" class="btn">🔧 Maintenance OFF</button>
+            <button id="logoutAdminBtn" class="btn-danger">Logout</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>User Lookup</h3>
+        <div class="search-bar">
+            <input type="text" id="searchUID" placeholder="Enter UID">
+            <button id="searchBtn" class="btn">Search</button>
+        </div>
+        <div id="userDetailDisplay"></div>
+    </div>
+
+    <div class="card">
+        <h3>All Users</h3>
+        <div style="overflow-x: auto;">
+            <table id="usersTable">
+                <thead>
+                    <tr><th>UID</th><th>Phone</th><th>Name</th><th>Balance</th><th>Status</th><th>Action</th></tr>
+                </thead>
+                <tbody id="usersTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Generate Gift Code</h3>
+        <div class="gift-generator">
+            <input type="number" id="giftAmount" placeholder="Amount (₹)">
+            <button id="generateGiftBtn" class="btn">Generate Code</button>
+        </div>
+        <div id="newGiftCode" style="margin-top: 15px; font-weight: bold;"></div>
+        <h4 style="margin-top: 25px;">Existing Gift Codes</h4>
+        <ul id="giftCodesList"></ul>
+    </div>
+</div>
+
+<script>
+    // Admin session check (simple password)
+    if (!sessionStorage.getItem('admin_auth')) {
+        const pwd = prompt('Admin Password:');
+        if (pwd !== 'admin123') {
+            alert('Unauthorized');
+            window.location.href = 'index.html';
+        } else {
+            sessionStorage.setItem('admin_auth', 'true');
+        }
+    }
+
+    function getUsers() {
+        return JSON.parse(localStorage.getItem('groww_users') || '[]');
+    }
+
+    function saveUsers(users) {
+        localStorage.setItem('groww_users', JSON.stringify(users));
+    }
+
+    function getGiftCodes() {
+        return JSON.parse(localStorage.getItem('groww_gift_codes') || '[]');
+    }
+
+    function saveGiftCodes(codes) {
+        localStorage.setItem('groww_gift_codes', JSON.stringify(codes));
+    }
+
+    function getMaintenance() {
+        return localStorage.getItem('groww_maintenance') === 'true';
+    }
+
+    function setMaintenance(val) {
+        localStorage.setItem('groww_maintenance', val);
+        document.getElementById('maintenanceToggleBtn').innerText = val ? '🔧 Maintenance ON' : '🔧 Maintenance OFF';
+    }
+
+    function renderUserTable() {
+        const users = getUsers();
+        const tbody = document.getElementById('usersTableBody');
+        tbody.innerHTML = '';
+        users.forEach(user => {
+            const row = tbody.insertRow();
+            row.insertCell(0).innerText = user.uid;
+            row.insertCell(1).innerText = user.phone;
+            row.insertCell(2).innerText = user.name;
+            row.insertCell(3).innerText = `₹${user.balance.toFixed(2)}`;
+            const statusCell = row.insertCell(4);
+            statusCell.innerHTML = `<span class="badge ${user.banned ? 'badge-banned' : 'badge-active'}">${user.banned ? 'Banned' : 'Active'}</span>`;
+            const actionCell = row.insertCell(5);
+            const banBtn = document.createElement('button');
+            banBtn.innerText = user.banned ? 'Unban' : 'Ban';
+            banBtn.style.background = user.banned ? '#1b4d3e' : '#c25b5b';
+            banBtn.style.color = 'white';
+            banBtn.style.border = 'none';
+            banBtn.style.padding = '6px 12px';
+            banBtn.style.borderRadius = '30px';
+            banBtn.style.cursor = 'pointer';
+            banBtn.onclick = () => {
+                user.banned = !user.banned;
+                saveUsers(users);
+                renderUserTable();
+                if (user.uid === (JSON.parse(localStorage.getItem('groww_session') || sessionStorage.getItem('groww_session') || '{}')).uid) {
+                    alert('This user is currently logged in; they will be logged out on next action.');
+                }
+            };
+            actionCell.appendChild(banBtn);
+        });
+    }
+
+    function displayUserDetail(uid) {
+        const users = getUsers();
+        const user = users.find(u => u.uid == uid);
+        const div = document.getElementById('userDetailDisplay');
+        if (!user) {
+            div.innerHTML = '<p>User not found.</p>';
+            return;
+        }
+        div.innerHTML = `
+            <div class="user-detail">
+                <strong>UID:</strong> ${user.uid}<br>
+                <strong>Phone:</strong> ${user.phone}<br>
+                <strong>Name:</strong> ${user.name}<br>
+                <strong>Balance:</strong> ₹${user.balance.toFixed(2)}<br>
+                <strong>Referral Code:</strong> ${user.referralCode}<br>
+                <strong>Referred By:</strong> ${user.referredBy || 'None'}<br>
+                <strong>Referred Users:</strong> ${user.referredUsers.length}<br>
+                <strong>Total Bonus Earned:</strong> ₹${user.totalReferralBonus.toFixed(2)}<br>
+                <strong>Status:</strong> ${user.banned ? 'Banned' : 'Active'}<br>
+                <strong>Created:</strong> ${new Date(user.createdAt).toLocaleString()}<br>
+                <strong>Transactions:</strong> ${user.transactions.length}
+            </div>
+        `;
+    }
+
+    function renderGiftCodes() {
+        const codes = getGiftCodes();
+        const list = document.getElementById('giftCodesList');
+        list.innerHTML = '';
+        codes.forEach(g => {
+            const li = document.createElement('li');
+            li.innerHTML = `${g.code} - ₹${g.amount} - ${g.redeemed ? `Redeemed by UID ${g.redeemedBy}` : 'Unused'}`;
+            list.appendChild(li);
+        });
+    }
+
+    function generateGiftCode(amount) {
+        const code = 'GIFT' + Math.random().toString(36).substring(2, 8).toUpperCase();
+        const giftCodes = getGiftCodes();
+        giftCodes.push({ code, amount: parseFloat(amount), redeemed: false, redeemedBy: null });
+        saveGiftCodes(giftCodes);
+        document.getElementById('newGiftCode').innerText = `New code: ${code} (₹${amount})`;
+        renderGiftCodes();
+    }
+
+    // Event listeners
+    document.getElementById('searchBtn').onclick = () => {
+        const uid = document.getElementById('searchUID').value.trim();
+        if (uid) displayUserDetail(uid);
+    };
+    document.getElementById('maintenanceToggleBtn').onclick = () => {
+        const newVal = !getMaintenance();
+        setMaintenance(newVal);
+    };
+    document.getElementById('generateGiftBtn').onclick = () => {
+        const amount = parseFloat(document.getElementById('giftAmount').value);
+        if (!amount || amount <= 0) return alert('Enter valid amount');
+        generateGiftCode(amount);
+        document.getElementById('giftAmount').value = '';
+    };
+    document.getElementById('logoutAdminBtn').onclick = () => {
+        sessionStorage.removeItem('admin_auth');
+        window.location.href = 'index.html';
+    };
+
+    // initial render
+    setMaintenance(getMaintenance());
+    renderUserTable();
+    renderGiftCodes();
+</script>
+</body>
+</html>
